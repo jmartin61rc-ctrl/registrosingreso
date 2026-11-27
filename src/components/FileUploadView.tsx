@@ -66,7 +66,8 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
               Carga de Archivos de Marcación
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Importa registros crudos desde sistemas biométricos, torniquetes o planillas en formato TXT, CSV, XLSX o XLS.
+              Importa registros crudos en formato TXT, CSV, XLSX o XLS. Optimizado para archivos de 3 columnas
+              (<span className="font-mono text-xs text-slate-700 dark:text-slate-300">Fecha y Hora · Documento · Nombre</span>) y compatible con columnas separadas.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -250,11 +251,23 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
             </h4>
             <div className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               {[
-                { label: "Identificación / Documento", val: validation.columnMapping.documento, required: true },
-                { label: "Nombre del colaborador", val: validation.columnMapping.nombre, required: false },
-                { label: "Fecha", val: validation.columnMapping.fecha, required: true },
-                { label: "Hora", val: validation.columnMapping.hora, required: false },
-                { label: "Tipo de movimiento", val: validation.columnMapping.tipoMovimiento, required: false },
+                { label: "Documento / Identificación", val: validation.columnMapping.documento, required: true, hint: null },
+                { label: "Nombre del colaborador", val: validation.columnMapping.nombre, required: false, hint: null },
+                { label: "Fecha / Fecha y Hora", val: validation.columnMapping.fecha, required: true, hint: null },
+                {
+                  label: "Hora",
+                  val: validation.columnMapping.hora,
+                  required: false,
+                  hint: validation.columnMapping.isCombinedDateTime
+                    ? `Extraída de "${validation.columnMapping.fecha}"`
+                    : null,
+                },
+                {
+                  label: "Tipo de movimiento",
+                  val: validation.columnMapping.tipoMovimiento,
+                  required: false,
+                  hint: "Opcional (inferido en consolidación)",
+                },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
                   <span className="text-slate-600 dark:text-slate-300">
@@ -264,6 +277,10 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
                   {item.val ? (
                     <span className="font-mono font-medium text-slate-900 dark:text-white">
                       {item.val}
+                    </span>
+                  ) : item.hint ? (
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {item.hint}
                     </span>
                   ) : (
                     <span className="text-amber-600 dark:text-amber-400">

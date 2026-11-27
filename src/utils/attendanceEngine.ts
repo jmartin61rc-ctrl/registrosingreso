@@ -168,6 +168,12 @@ function parseDateValue(
 ): { iso: string | null; extractedTime?: string } {
   if (raw === null || raw === undefined) return { iso: null };
 
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    const iso = `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, "0")}-${String(raw.getDate()).padStart(2, "0")}`;
+    const extractedTime = `${String(raw.getHours()).padStart(2, "0")}:${String(raw.getMinutes()).padStart(2, "0")}:${String(raw.getSeconds()).padStart(2, "0")}`;
+    return { iso, extractedTime };
+  }
+
   // Número serial de Excel (ej. 46327 o 46327.3305)
   if (typeof raw === "number" && Number.isFinite(raw) && raw > 20000 && raw < 80000) {
     const parsed = XLSX.SSF.parse_date_code(raw);
@@ -184,10 +190,12 @@ function parseDateValue(
   const str = String(raw).trim();
   if (isNullishValue(str)) return { iso: null };
 
-  // Detectar si viene fecha y hora juntas: "YYYY-MM-DD HH:mm(:ss)" o "DD/MM/YYYY HH:mm(:ss)"
+  // Detectar si viene fecha y hora juntas: "YYYY-MM-DD HH:mm(:ss)" o "DD/MM/YYYY HH:mm(:ss) [a. m./p. m.]"
   let datePart = str;
   let extractedTime: string | undefined;
-  const combinedMatch = str.match(/^(.+?)\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)$/i);
+  const combinedMatch = str.match(
+    /^(.+?)\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)$/i
+  );
   if (combinedMatch) {
     datePart = combinedMatch[1].trim();
     extractedTime = combinedMatch[2].trim();
@@ -268,6 +276,29 @@ function parseTimeValue(raw: unknown): {
     return { hhmm: null, hhmmss: null, minutes: -1 };
   }
 
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    const h = raw.getHours();
+    const m = raw.getMinutes();
+    const s = raw.getSeconds();
+    return {
+      hhmm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+      hhmmss: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`,
+      minutes: h * 60 + m,
+    };
+  }
+
+  // Serial fecha+hora de Excel
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 20000 && raw < 80000) {
+    const parsed = XLSX.SSF.parse_date_code(raw);
+    if (parsed) {
+      return {
+        hhmm: `${String(parsed.H).padStart(2, "0")}:${String(parsed.M).padStart(2, "0")}`,
+        hhmmss: `${String(parsed.H).padStart(2, "0")}:${String(parsed.M).padStart(2, "0")}:${String(parsed.S).padStart(2, "0")}`,
+        minutes: parsed.H * 60 + parsed.M,
+      };
+    }
+  }
+
   // Fracción decimal de Excel (ej. 0.3305 = 07:56)
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw < 1) {
     const totalSeconds = Math.round(raw * 86400);
@@ -285,13 +316,13 @@ function parseTimeValue(raw: unknown): {
   if (isNullishValue(str)) return { hhmm: null, hhmmss: null, minutes: -1 };
 
   // Si viene con fecha prefijada, extraer la parte de hora
-  const timeMatch = str.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?m\.?)?/i);
+  const timeMatch = str.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?/i);
   if (!timeMatch) return { hhmm: null, hhmmss: null, minutes: -1 };
 
   let h = Number(timeMatch[1]);
   const m = Number(timeMatch[2]);
   const s = timeMatch[3] ? Number(timeMatch[3]) : 0;
-  const meridiem = timeMatch[4]?.toLowerCase().replace(/\./g, "");
+  const meridiem = timeMatch[4]?.toLowerCase().replace(/[\s.]/g, "");
 
   if (meridiem === "pm" && h < 12) h += 12;
   if (meridiem === "am" && h === 12) h = 0;
@@ -313,17 +344,20 @@ function parseTimeValue(raw: unknown): {
 function detectColumns(headers: string[]) {
   const normalized = headers.map((h) => ({ raw: h, norm: normalizeHeader(h) }));
 
-  const findMatch = (aliases: string[]): string | null => {
+  const findMatch = (aliases: string[], excludeRaw: Set<string> = new Set()): string | null => {
+    const pool = normalized.filter((h) => !excludeRaw.has(h.raw));
     for (const alias of aliases) {
-      const exact = normalized.find((h) => h.norm === alias);
+      const exact = pool.find((h) => h.norm === alias);
       if (exact) return exact.raw;
     }
     for (const alias of aliases) {
-      const partial = normalized.find((h) => h.norm.includes(alias));
+      const partial = pool.find((h) => h.norm.includes(alias));
       if (partial) return partial.raw;
     }
     return null;
   };
+
+  const used = new Set<string>();
 
   const documento = findMatch([
     "documento",
@@ -339,49 +373,71 @@ function detectColumns(headers: string[]) {
     "badge",
     "id",
   ]);
+  if (documento) used.add(documento);
 
-  const nombre = findMatch([
-    "nombre_completo",
-    "nombre",
-    "empleado",
-    "persona",
-    "colaborador",
-    "trabajador",
-    "full_name",
-    "name",
-    "usuario",
-  ]);
+  const nombre = findMatch(
+    [
+      "nombre_completo",
+      "nombre",
+      "empleado",
+      "persona",
+      "colaborador",
+      "trabajador",
+      "full_name",
+      "name",
+      "usuario",
+    ],
+    used
+  );
+  if (nombre) used.add(nombre);
 
-  const fecha = findMatch([
-    "fecha_marcacion",
-    "fecha_hora",
-    "fecha",
-    "date",
-    "dia",
-    "timestamp",
-  ]);
+  const fecha = findMatch(
+    [
+      "fecha_y_hora",
+      "fechahora",
+      "fecha_y_hora_marcacion",
+      "fecha_hora",
+      "fecha_marcacion",
+      "datetime",
+      "timestamp",
+      "fecha",
+      "date",
+      "dia",
+    ],
+    used
+  );
+  if (fecha) used.add(fecha);
 
-  const hora = findMatch([
-    "hora_marcacion",
-    "hora",
-    "time",
-    "hour",
-    "marcacion",
-  ]);
+  const hora = findMatch(
+    [
+      "hora_marcacion",
+      "hora",
+      "time",
+      "hour",
+      "marcacion",
+    ],
+    used
+  );
+  if (hora) used.add(hora);
 
-  const tipoMovimiento = findMatch([
-    "tipo_movimiento",
-    "tipo_de_movimiento",
-    "movimiento",
-    "tipo",
-    "evento",
-    "sentido",
-    "in_out",
-    "dispositivo",
-    "puerta",
-  ]);
+  const tipoMovimiento = findMatch(
+    [
+      "tipo_movimiento",
+      "tipo_de_movimiento",
+      "movimiento",
+      "tipo",
+      "evento",
+      "sentido",
+      "in_out",
+      "dispositivo",
+      "puerta",
+    ],
+    used
+  );
 
-  return { documento, nombre, fecha, hora, tipoMovimiento };
+  const isCombinedDateTime = Boolean(fecha && !hora);
+
+  return { documento, nombre, fecha, hora, tipoMovimiento, isCombinedDateTime };
 }
 
 export interface ParsedRawTable {
@@ -506,12 +562,7 @@ export function processAttendanceDataset(
   const warnings: string[] = [];
   if (!mapping.documento || !mapping.fecha) {
     warnings.push(
-      "No se detectaron todas las columnas mínimas obligatorias (Identificación y Fecha). Verifica los encabezados del archivo."
-    );
-  }
-  if (mapping.fecha && !mapping.hora) {
-    warnings.push(
-      "No se detectó columna independiente de Hora; se intentará extraer la hora combinada desde la columna de Fecha."
+      "No se detectaron todas las columnas mínimas obligatorias (Documento y Fecha y Hora / Fecha). Verifica los encabezados del archivo."
     );
   }
 

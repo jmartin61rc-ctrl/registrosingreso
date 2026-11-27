@@ -25,6 +25,7 @@ export interface RawFileValidation {
     fecha: string | null;
     hora: string | null;
     tipoMovimiento: string | null;
+    isCombinedDateTime?: boolean;
   };
   missingColumns: string[];
   duplicateRowsCount: number;

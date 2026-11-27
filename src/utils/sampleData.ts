@@ -1,6 +1,6 @@
 /**
- * Generadores de conjuntos de datos de ejemplo realistas para pruebas y demostración inmediata,
- * más descarga de plantillas en formatos CSV, TXT y XLSX.
+ * Generadores de conjuntos de datos de ejemplo realistas con estructura de 3 columnas:
+ * "Fecha y Hora", "Documento", "Nombre", más descarga de plantillas en CSV, TXT y XLSX.
  */
 import * as XLSX from "xlsx";
 import type { ParsedRawTable } from "./attendanceEngine";
@@ -61,10 +61,11 @@ function pseudoRandom(seed: number): number {
 }
 
 /**
- * Genera el conjunto de datos de ejemplo principal (~440 filas con casos reales de limpieza y alertas).
+ * Genera el conjunto de datos de ejemplo principal con 3 columnas:
+ * Fecha y Hora | Documento | Nombre
  */
 export function buildSampleRawTable(): ParsedRawTable {
-  const headers = ["Documento", "Nombre", "Fecha", "Hora", "Tipo_Movimiento"];
+  const headers = ["Fecha y Hora", "Documento", "Nombre"];
   const rows: Record<string, unknown>[] = [];
   let seed = 17;
 
@@ -73,12 +74,12 @@ export function buildSampleRawTable(): ParsedRawTable {
       seed++;
       const r = pseudoRandom(seed);
 
-      // Simular menor asistencia los viernes / días específicos (ej. día 4 y día 9)
+      // Simular menor asistencia en jornadas puntuales
       if ((dayIdx === 4 || dayIdx === 9) && r < 0.22) {
-        return; // Ausencia ese día
+        return;
       }
       if (r < 0.05) {
-        return; // Ausencia puntual
+        return;
       }
 
       const jitterIn = Math.round((pseudoRandom(seed + 101) - 0.5) * 14);
@@ -87,84 +88,70 @@ export function buildSampleRawTable(): ParsedRawTable {
       const inMin = 7 * 60 + 55 + emp.tendenciaMin + jitterIn;
       const outMin = 17 * 60 + 5 + emp.salidaDesvMin + jitterOut;
 
-      // Marcación de ingreso
+      // Caso sin ingreso: solo marcación vespertina
+      if (empIdx === 2 && dayIdx === 8) {
+        rows.push({
+          "Fecha y Hora": `${fecha} ${minToTime(outMin, 19)}`,
+          Documento: emp.documento,
+          Nombre: emp.nombre,
+        });
+        return;
+      }
+
+      // Primera marcación (ingreso)
       rows.push({
+        "Fecha y Hora": `${fecha} ${minToTime(inMin, (seed * 7) % 59)}`,
         Documento: emp.documento,
         Nombre: emp.nombre,
-        Fecha: fecha,
-        Hora: minToTime(inMin, (seed * 7) % 59),
-        Tipo_Movimiento: "Ingreso",
       });
 
       // Duplicidad consecutiva biométrica intencional en ~6% de casos
       if (r > 0.91) {
         rows.push({
+          "Fecha y Hora": `${fecha} ${minToTime(inMin + 2, 14)}`,
           Documento: emp.documento,
           Nombre: emp.nombre,
-          Fecha: fecha,
-          Hora: minToTime(inMin + 2, 14),
-          Tipo_Movimiento: "Ingreso",
         });
       }
 
-      // Marcación intermedia de almuerzo en ~40% de registros
+      // Marcaciones intermedias (almuerzo / salidas temporales) en ~40% de registros
       if (r > 0.35 && r < 0.78) {
         rows.push({
+          "Fecha y Hora": `${fecha} ${minToTime(12 * 60 + 30 + (empIdx % 15), 10)}`,
           Documento: emp.documento,
           Nombre: emp.nombre,
-          Fecha: fecha,
-          Hora: minToTime(12 * 60 + 30 + (empIdx % 15), 10),
-          Tipo_Movimiento: "Salida Almuerzo",
         });
         rows.push({
+          "Fecha y Hora": `${fecha} ${minToTime(13 * 60 + 25 + (empIdx % 12), 42)}`,
           Documento: emp.documento,
           Nombre: emp.nombre,
-          Fecha: fecha,
-          Hora: minToTime(13 * 60 + 25 + (empIdx % 12), 42),
-          Tipo_Movimiento: "Regreso Almuerzo",
         });
       }
 
-      // Marcación incompleta intencional (sin salida o sin ingreso)
+      // Caso sin salida: solo queda marcación de ingreso
       if ((empIdx === 4 && dayIdx === 3) || (empIdx === 12 && dayIdx === 7) || (empIdx === 8 && dayIdx === 10)) {
-        // Solo queda una marcación (sin salida)
         return;
       }
 
-      if (empIdx === 2 && dayIdx === 8) {
-        // Caso sin ingreso: reemplazamos la de ingreso previa removiendo y dejando solo salida
-        rows.pop();
-        rows.push({
-          Documento: emp.documento,
-          Nombre: emp.nombre,
-          Fecha: fecha,
-          Hora: minToTime(outMin, 19),
-          Tipo_Movimiento: "Salida",
-        });
-        return;
-      }
-
-      // Marcación de salida
+      // Última marcación (salida)
       rows.push({
+        "Fecha y Hora": `${fecha} ${minToTime(outMin, (seed * 13) % 59)}`,
         Documento: emp.documento,
         Nombre: emp.nombre,
-        Fecha: fecha,
-        Hora: minToTime(outMin, (seed * 13) % 59),
-        Tipo_Movimiento: "Salida",
       });
     });
   });
 
-  // Insertar registros sucios/inconsistentes realistas para validar Módulo 2 (Limpieza de Datos)
+  // Insertar registros sucios realistas de 3 columnas para validar Módulo 2 (Limpieza de Datos)
   const dirtyRows: Array<{ index: number; row: Record<string, unknown> }> = [
     { index: 4, row: {} }, // Fila vacía
-    { index: 12, row: { Documento: "", Nombre: "Sin Documento", Fecha: "02/11/2026", Hora: "08:02:00", Tipo_Movimiento: "Ingreso" } },
-    { index: 25, row: { Documento: "null", Nombre: "Registro Nulo", Fecha: "03/11/2026", Hora: "07:58:00", Tipo_Movimiento: "Ingreso" } },
-    { index: 38, row: { Documento: "1014289101", Nombre: "Juan Carlos Pérez", Fecha: "", Hora: "08:05:00", Tipo_Movimiento: "Ingreso" } },
-    { index: 51, row: { Documento: "1020456712", Nombre: "María Fernanda Gómez", Fecha: "31/02/2026", Hora: "08:00:00", Tipo_Movimiento: "Ingreso" } },
-    { index: 67, row: { Documento: "79845123", Nombre: "Carlos Andrés Rodríguez", Fecha: "04/11/2026", Hora: "25:99", Tipo_Movimiento: "Salida" } },
-    { index: 88, row: { Documento: "1032487654", Nombre: "Laura Valentina Martínez", Fecha: "05/11/2026", Hora: "N/A", Tipo_Movimiento: "Salida" } },
-    { index: 110, row: { Documento: "", Nombre: "", Fecha: "", Hora: "", Tipo_Movimiento: "" } },
+    { index: 12, row: { "Fecha y Hora": "02/11/2026 08:02:00", Documento: "", Nombre: "Sin Documento" } },
+    { index: 25, row: { "Fecha y Hora": "03/11/2026 07:58:00", Documento: "null", Nombre: "Registro Nulo" } },
+    { index: 38, row: { "Fecha y Hora": "", Documento: "1014289101", Nombre: "Juan Carlos Pérez" } },
+    { index: 51, row: { "Fecha y Hora": "31/02/2026 08:00:00", Documento: "1020456712", Nombre: "María Fernanda Gómez" } },
+    { index: 67, row: { "Fecha y Hora": "04/11/2026 25:99", Documento: "79845123", Nombre: "Carlos Andrés Rodríguez" } },
+    { index: 88, row: { "Fecha y Hora": "05/11/2026", Documento: "1032487654", Nombre: "Laura Valentina Martínez" } }, // Sin hora
+    { index: 110, row: { "Fecha y Hora": "", Documento: "", Nombre: "" } },
     { index: 145, row: { ...rows[10] } }, // Duplicado exacto
     { index: 190, row: { ...rows[22] } }, // Duplicado exacto
   ];
@@ -174,8 +161,8 @@ export function buildSampleRawTable(): ParsedRawTable {
   });
 
   return {
-    fileName: "marcaciones_biometrico_nov_2026.csv",
-    fileSizeBytes: rows.length * 64,
+    fileName: "marcaciones_3_columnas_nov_2026.csv",
+    fileSizeBytes: rows.length * 52,
     fileType: "EJEMPLO",
     detectedDelimiter: ",",
     headers,
@@ -184,10 +171,10 @@ export function buildSampleRawTable(): ParsedRawTable {
 }
 
 /**
- * Genera un volumen alto de 3,000+ marcaciones para validar rendimiento en tiempo real.
+ * Genera un volumen alto de 3,200+ marcaciones con 3 columnas para validar rendimiento.
  */
 export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
-  const headers = ["Documento", "Nombre", "Fecha", "Hora", "Tipo_Movimiento"];
+  const headers = ["Fecha y Hora", "Documento", "Nombre"];
   const rows: Record<string, unknown>[] = [];
   const totalStaff = 85;
   const totalDays = 20;
@@ -204,37 +191,32 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
       const outMin = 16 * 60 + 50 + Math.round(pseudoRandom(e * 33 + d) * 35);
 
       rows.push({
+        "Fecha y Hora": `${fecha} ${minToTime(inMin, (e * 5) % 59)}`,
         Documento: doc,
         Nombre: nombre,
-        Fecha: fecha,
-        Hora: minToTime(inMin, (e * 5) % 59),
-        Tipo_Movimiento: "Ingreso",
       });
 
       if (r > 0.04) {
         rows.push({
+          "Fecha y Hora": `${fecha} ${minToTime(outMin, (d * 7) % 59)}`,
           Documento: doc,
           Nombre: nombre,
-          Fecha: fecha,
-          Hora: minToTime(outMin, (d * 7) % 59),
-          Tipo_Movimiento: "Salida",
         });
       }
     }
   }
 
-  // Añadir 25 filas con anomalías para limpieza
   for (let k = 0; k < 25; k++) {
     rows.push(
       k % 2 === 0
         ? {}
-        : { Documento: "", Nombre: "Sin ID", Fecha: "10/11/2026", Hora: "08:00:00", Tipo_Movimiento: "Ingreso" }
+        : { "Fecha y Hora": "10/11/2026 08:00:00", Documento: "", Nombre: "Sin ID" }
     );
   }
 
   return {
-    fileName: `lote_masivo_${rows.length}_registros.csv`,
-    fileSizeBytes: rows.length * 62,
+    fileName: `lote_masivo_3col_${rows.length}_registros.csv`,
+    fileSizeBytes: rows.length * 50,
     fileType: "EJEMPLO",
     detectedDelimiter: ",",
     headers,
@@ -243,16 +225,17 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
 }
 
 /**
- * Descarga un archivo de ejemplo real en CSV, TXT o XLSX para probar la carga desde disco.
+ * Descarga un archivo de ejemplo real de 3 columnas (Fecha y Hora, Documento, Nombre) en CSV, TXT o XLSX.
  */
 export function downloadSampleTemplate(format: "csv" | "txt" | "xlsx") {
   const sample = buildSampleRawTable();
 
   if (format === "xlsx") {
     const ws = XLSX.utils.json_to_sheet(sample.rows, { header: sample.headers });
+    ws["!cols"] = [{ wch: 22 }, { wch: 15 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Marcaciones");
-    XLSX.writeFile(wb, "plantilla_marcaciones_ejemplo.xlsx");
+    XLSX.writeFile(wb, "plantilla_3_columnas_ejemplo.xlsx");
     return;
   }
 
@@ -272,7 +255,7 @@ export function downloadSampleTemplate(format: "csv" | "txt" | "xlsx") {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `plantilla_marcaciones_ejemplo.${format}`;
+  a.download = `plantilla_3_columnas_ejemplo.${format}`;
   a.click();
   URL.revokeObjectURL(url);
 }

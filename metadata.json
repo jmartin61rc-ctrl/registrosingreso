@@ -2,5 +2,7 @@
   "name": "Control de Asistencia Inteligente IA",
   "description": "Plataforma empresarial de analítica de asistencia, limpieza automática de marcaciones, detección de novedades y conclusiones ejecutivas con IA.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
