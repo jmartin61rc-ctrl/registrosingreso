@@ -867,7 +867,9 @@ export function processAttendanceDataset(
     const esTardanza = ingresoMin !== null && ingresoMin > lateThreshold;
     const minutosTardanza = esTardanza && ingresoMin !== null ? ingresoMin - officialInMin : 0;
 
-    const esSalidaAnticipada = salidaMin !== null && salidaMin < earlyThreshold;
+    const cumpleJornada8h = horasLaboradasMin !== null && horasLaboradasMin >= 480;
+    const esSalidaAnticipada =
+      salidaMin !== null && salidaMin < earlyThreshold && !cumpleJornada8h;
     const minutosSalidaAnticipada =
       esSalidaAnticipada && salidaMin !== null ? officialOutMin - salidaMin : 0;
 
