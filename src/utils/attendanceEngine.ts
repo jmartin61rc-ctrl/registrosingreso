@@ -422,6 +422,11 @@ function detectColumns(headers: string[]) {
 
   const tipoMovimiento = findMatch(
     [
+      "entrada_y_salida",
+      "entrada_salida",
+      "entrada_o_salida",
+      "ingreso_y_salida",
+      "ingreso_salida",
       "tipo_movimiento",
       "tipo_de_movimiento",
       "movimiento",
@@ -429,6 +434,10 @@ function detectColumns(headers: string[]) {
       "evento",
       "sentido",
       "in_out",
+      "e_s",
+      "es",
+      "entrada",
+      "salida",
       "dispositivo",
       "puerta",
     ],
@@ -804,13 +813,20 @@ export function processAttendanceDataset(
     let tipoIncompleto: "Sin salida" | "Sin ingreso" | null = null;
 
     if (isSinglePunch) {
-      const tipoLower = first.tipoMovimiento.toLowerCase();
-      const looksLikeExit =
+      const tipoLower = first.tipoMovimiento.trim().toLowerCase();
+      const isExplicitExit =
         tipoLower.includes("salida") ||
         tipoLower.includes("out") ||
-        (!tipoLower.includes("entrada") &&
-          !tipoLower.includes("ingreso") &&
-          first.minutosDelDia >= midpointMin + 90);
+        tipoLower === "s" ||
+        tipoLower === "0";
+      const isExplicitEntry =
+        tipoLower.includes("entrada") ||
+        tipoLower.includes("ingreso") ||
+        tipoLower === "in" ||
+        tipoLower === "e" ||
+        tipoLower === "1";
+      const looksLikeExit =
+        isExplicitExit || (!isExplicitEntry && first.minutosDelDia >= midpointMin + 90);
 
       if (looksLikeExit) {
         horaIngreso = null;

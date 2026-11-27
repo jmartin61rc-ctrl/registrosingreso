@@ -66,8 +66,8 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
               Carga de Archivos de Marcación
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Importa registros crudos en formato TXT, CSV, XLSX o XLS. Optimizado para archivos de 3 columnas
-              (<span className="font-mono text-xs text-slate-700 dark:text-slate-300">Fecha y Hora · Documento · Nombre</span>) y compatible con columnas separadas.
+              Importa registros crudos en formato TXT, CSV, XLSX o XLS. Optimizado para archivos de 4 columnas
+              (<span className="font-mono text-xs text-slate-700 dark:text-slate-300">Fecha y Hora · Entrada y Salida · Documento · Nombre</span>) y compatible con otras estructuras.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -263,7 +263,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
                     : null,
                 },
                 {
-                  label: "Tipo de movimiento",
+                  label: "Entrada y Salida / Movimiento",
                   val: validation.columnMapping.tipoMovimiento,
                   required: false,
                   hint: "Opcional (inferido en consolidación)",

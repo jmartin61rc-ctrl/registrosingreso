@@ -1,6 +1,6 @@
 /**
- * Generadores de conjuntos de datos de ejemplo realistas con estructura de 3 columnas:
- * "Fecha y Hora", "Documento", "Nombre", más descarga de plantillas en CSV, TXT y XLSX.
+ * Generadores de conjuntos de datos de ejemplo realistas con estructura de 4 columnas:
+ * "Fecha y Hora", "Entrada y Salida", "Documento", "Nombre", más descarga de plantillas en CSV, TXT y XLSX.
  */
 import * as XLSX from "xlsx";
 import type { ParsedRawTable } from "./attendanceEngine";
@@ -61,11 +61,11 @@ function pseudoRandom(seed: number): number {
 }
 
 /**
- * Genera el conjunto de datos de ejemplo principal con 3 columnas:
- * Fecha y Hora | Documento | Nombre
+ * Genera el conjunto de datos de ejemplo principal con 4 columnas:
+ * Fecha y Hora | Entrada y Salida | Documento | Nombre
  */
 export function buildSampleRawTable(): ParsedRawTable {
-  const headers = ["Fecha y Hora", "Documento", "Nombre"];
+  const headers = ["Fecha y Hora", "Entrada y Salida", "Documento", "Nombre"];
   const rows: Record<string, unknown>[] = [];
   let seed = 17;
 
@@ -88,19 +88,21 @@ export function buildSampleRawTable(): ParsedRawTable {
       const inMin = 7 * 60 + 55 + emp.tendenciaMin + jitterIn;
       const outMin = 17 * 60 + 5 + emp.salidaDesvMin + jitterOut;
 
-      // Caso sin ingreso: solo marcación vespertina
+      // Caso sin ingreso: solo marcación de salida
       if (empIdx === 2 && dayIdx === 8) {
         rows.push({
           "Fecha y Hora": `${fecha} ${minToTime(outMin, 19)}`,
+          "Entrada y Salida": "Salida",
           Documento: emp.documento,
           Nombre: emp.nombre,
         });
         return;
       }
 
-      // Primera marcación (ingreso)
+      // Primera marcación (Entrada)
       rows.push({
         "Fecha y Hora": `${fecha} ${minToTime(inMin, (seed * 7) % 59)}`,
+        "Entrada y Salida": "Entrada",
         Documento: emp.documento,
         Nombre: emp.nombre,
       });
@@ -109,49 +111,108 @@ export function buildSampleRawTable(): ParsedRawTable {
       if (r > 0.91) {
         rows.push({
           "Fecha y Hora": `${fecha} ${minToTime(inMin + 2, 14)}`,
+          "Entrada y Salida": "Entrada",
           Documento: emp.documento,
           Nombre: emp.nombre,
         });
       }
 
-      // Marcaciones intermedias (almuerzo / salidas temporales) en ~40% de registros
+      // Marcaciones intermedias (salida y regreso de almuerzo) en ~40% de registros
       if (r > 0.35 && r < 0.78) {
         rows.push({
           "Fecha y Hora": `${fecha} ${minToTime(12 * 60 + 30 + (empIdx % 15), 10)}`,
+          "Entrada y Salida": "Salida",
           Documento: emp.documento,
           Nombre: emp.nombre,
         });
         rows.push({
           "Fecha y Hora": `${fecha} ${minToTime(13 * 60 + 25 + (empIdx % 12), 42)}`,
+          "Entrada y Salida": "Entrada",
           Documento: emp.documento,
           Nombre: emp.nombre,
         });
       }
 
-      // Caso sin salida: solo queda marcación de ingreso
-      if ((empIdx === 4 && dayIdx === 3) || (empIdx === 12 && dayIdx === 7) || (empIdx === 8 && dayIdx === 10)) {
+      // Caso sin salida: solo queda marcación de entrada
+      if (
+        (empIdx === 4 && dayIdx === 3) ||
+        (empIdx === 12 && dayIdx === 7) ||
+        (empIdx === 8 && dayIdx === 10)
+      ) {
         return;
       }
 
-      // Última marcación (salida)
+      // Última marcación (Salida)
       rows.push({
         "Fecha y Hora": `${fecha} ${minToTime(outMin, (seed * 13) % 59)}`,
+        "Entrada y Salida": "Salida",
         Documento: emp.documento,
         Nombre: emp.nombre,
       });
     });
   });
 
-  // Insertar registros sucios realistas de 3 columnas para validar Módulo 2 (Limpieza de Datos)
+  // Insertar registros sucios realistas de 4 columnas para validar Módulo 2 (Limpieza de Datos)
   const dirtyRows: Array<{ index: number; row: Record<string, unknown> }> = [
     { index: 4, row: {} }, // Fila vacía
-    { index: 12, row: { "Fecha y Hora": "02/11/2026 08:02:00", Documento: "", Nombre: "Sin Documento" } },
-    { index: 25, row: { "Fecha y Hora": "03/11/2026 07:58:00", Documento: "null", Nombre: "Registro Nulo" } },
-    { index: 38, row: { "Fecha y Hora": "", Documento: "1014289101", Nombre: "Juan Carlos Pérez" } },
-    { index: 51, row: { "Fecha y Hora": "31/02/2026 08:00:00", Documento: "1020456712", Nombre: "María Fernanda Gómez" } },
-    { index: 67, row: { "Fecha y Hora": "04/11/2026 25:99", Documento: "79845123", Nombre: "Carlos Andrés Rodríguez" } },
-    { index: 88, row: { "Fecha y Hora": "05/11/2026", Documento: "1032487654", Nombre: "Laura Valentina Martínez" } }, // Sin hora
-    { index: 110, row: { "Fecha y Hora": "", Documento: "", Nombre: "" } },
+    {
+      index: 12,
+      row: {
+        "Fecha y Hora": "02/11/2026 08:02:00",
+        "Entrada y Salida": "Entrada",
+        Documento: "",
+        Nombre: "Sin Documento",
+      },
+    },
+    {
+      index: 25,
+      row: {
+        "Fecha y Hora": "03/11/2026 07:58:00",
+        "Entrada y Salida": "Entrada",
+        Documento: "null",
+        Nombre: "Registro Nulo",
+      },
+    },
+    {
+      index: 38,
+      row: {
+        "Fecha y Hora": "",
+        "Entrada y Salida": "Entrada",
+        Documento: "1014289101",
+        Nombre: "Juan Carlos Pérez",
+      },
+    },
+    {
+      index: 51,
+      row: {
+        "Fecha y Hora": "31/02/2026 08:00:00",
+        "Entrada y Salida": "Entrada",
+        Documento: "1020456712",
+        Nombre: "María Fernanda Gómez",
+      },
+    },
+    {
+      index: 67,
+      row: {
+        "Fecha y Hora": "04/11/2026 25:99",
+        "Entrada y Salida": "Salida",
+        Documento: "79845123",
+        Nombre: "Carlos Andrés Rodríguez",
+      },
+    },
+    {
+      index: 88,
+      row: {
+        "Fecha y Hora": "05/11/2026",
+        "Entrada y Salida": "Salida",
+        Documento: "1032487654",
+        Nombre: "Laura Valentina Martínez",
+      },
+    }, // Sin hora
+    {
+      index: 110,
+      row: { "Fecha y Hora": "", "Entrada y Salida": "", Documento: "", Nombre: "" },
+    },
     { index: 145, row: { ...rows[10] } }, // Duplicado exacto
     { index: 190, row: { ...rows[22] } }, // Duplicado exacto
   ];
@@ -161,8 +222,8 @@ export function buildSampleRawTable(): ParsedRawTable {
   });
 
   return {
-    fileName: "marcaciones_3_columnas_nov_2026.csv",
-    fileSizeBytes: rows.length * 52,
+    fileName: "marcaciones_4_columnas_nov_2026.csv",
+    fileSizeBytes: rows.length * 60,
     fileType: "EJEMPLO",
     detectedDelimiter: ",",
     headers,
@@ -171,10 +232,10 @@ export function buildSampleRawTable(): ParsedRawTable {
 }
 
 /**
- * Genera un volumen alto de 3,200+ marcaciones con 3 columnas para validar rendimiento.
+ * Genera un volumen alto de 3,200+ marcaciones con 4 columnas para validar rendimiento.
  */
 export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
-  const headers = ["Fecha y Hora", "Documento", "Nombre"];
+  const headers = ["Fecha y Hora", "Entrada y Salida", "Documento", "Nombre"];
   const rows: Record<string, unknown>[] = [];
   const totalStaff = 85;
   const totalDays = 20;
@@ -192,6 +253,7 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
 
       rows.push({
         "Fecha y Hora": `${fecha} ${minToTime(inMin, (e * 5) % 59)}`,
+        "Entrada y Salida": "Entrada",
         Documento: doc,
         Nombre: nombre,
       });
@@ -199,6 +261,7 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
       if (r > 0.04) {
         rows.push({
           "Fecha y Hora": `${fecha} ${minToTime(outMin, (d * 7) % 59)}`,
+          "Entrada y Salida": "Salida",
           Documento: doc,
           Nombre: nombre,
         });
@@ -210,13 +273,18 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
     rows.push(
       k % 2 === 0
         ? {}
-        : { "Fecha y Hora": "10/11/2026 08:00:00", Documento: "", Nombre: "Sin ID" }
+        : {
+            "Fecha y Hora": "10/11/2026 08:00:00",
+            "Entrada y Salida": "Entrada",
+            Documento: "",
+            Nombre: "Sin ID",
+          }
     );
   }
 
   return {
-    fileName: `lote_masivo_3col_${rows.length}_registros.csv`,
-    fileSizeBytes: rows.length * 50,
+    fileName: `lote_masivo_4col_${rows.length}_registros.csv`,
+    fileSizeBytes: rows.length * 58,
     fileType: "EJEMPLO",
     detectedDelimiter: ",",
     headers,
@@ -225,17 +293,18 @@ export function buildStressTestRawTable(targetRows = 3200): ParsedRawTable {
 }
 
 /**
- * Descarga un archivo de ejemplo real de 3 columnas (Fecha y Hora, Documento, Nombre) en CSV, TXT o XLSX.
+ * Descarga un archivo de ejemplo real de 4 columnas
+ * (Fecha y Hora, Entrada y Salida, Documento, Nombre) en CSV, TXT o XLSX.
  */
 export function downloadSampleTemplate(format: "csv" | "txt" | "xlsx") {
   const sample = buildSampleRawTable();
 
   if (format === "xlsx") {
     const ws = XLSX.utils.json_to_sheet(sample.rows, { header: sample.headers });
-    ws["!cols"] = [{ wch: 22 }, { wch: 15 }, { wch: 28 }];
+    ws["!cols"] = [{ wch: 22 }, { wch: 18 }, { wch: 15 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Marcaciones");
-    XLSX.writeFile(wb, "plantilla_3_columnas_ejemplo.xlsx");
+    XLSX.writeFile(wb, "plantilla_4_columnas_ejemplo.xlsx");
     return;
   }
 
@@ -255,7 +324,7 @@ export function downloadSampleTemplate(format: "csv" | "txt" | "xlsx") {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `plantilla_3_columnas_ejemplo.${format}`;
+  a.download = `plantilla_4_columnas_ejemplo.${format}`;
   a.click();
   URL.revokeObjectURL(url);
 }
